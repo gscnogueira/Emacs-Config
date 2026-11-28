@@ -33,7 +33,7 @@
   (column-number-mode t)
   (apropos-sort-by-scores t)
   (scroll-conservatively 101)
-  (treesit-enabled-modes '(python-ts-mode))
+  (treesit-enabled-modes '(python-ts-mode json-ts-mode))
 
   :config
   (setq-default left-margin-width 1)
@@ -50,13 +50,6 @@
   (setq native-comp-async-report-warnings-errors 'silent)
   (winner-mode 1)
 )
-
-(use-package tab-bar
-  :custom
-  (tab-bar-new-tab-choice "*scratch*")
-  :bind
-  ("C-<tab>" . tab-bar-switch-to-recent-tab))
-
 
 (use-package dired
   :custom
@@ -107,11 +100,6 @@
   :init
   (vertico-mode t)
   (vertico-multiform-mode t)
-  :custom
-  ;; preserva a ordem de Effort_ALL (1h 4h 1d 2d) em vez de ordenar alfabeticamente
-  (vertico-multiform-commands
-   '((org-set-effort (vertico-sort-function . nil))
-     (org-agenda-set-effort (vertico-sort-function . nil))))
   :bind
   (:map vertico-map
 	("C-<backspace>" . vertico-directory-delete-word)))
@@ -166,6 +154,7 @@
   (evil-mode t)
   (evil-set-initial-state 'Info-mode 'emacs)
   (evil-set-initial-state 'dired-mode 'emacs)
+  (evil-set-initial-state 'dictionary-mode 'emacs)
   (evil-set-initial-state 'agent-shell-mode 'emacs)
   (evil-set-initial-state 'agent-shell-diff-mode 'emacs)
   (evil-set-initial-state 'agent-shell-viewport-view-mode 'emacs)
@@ -186,6 +175,11 @@
   :ensure t
   :hook
   (prog-mode . rainbow-delimiters-mode))
+
+(use-package minimap
+  :ensure t
+  :custom
+  (minimap-window-location 'right))
 
 (use-package ghostel
   :ensure t)
@@ -218,6 +212,8 @@
   (org-hide-emphasis-markers t)
   (org-startup-with-inline-images t)
   (org-confirm-babel-evaluate nil)
+  (org-babel-load-languages '((emacs-lisp . t)
+                              (shell . t)))
   (org-directory "~/org")
   (org-agenda-files '("~/org/todo.org" "~/org/agenda.org"))
   (org-capture-templates
@@ -231,30 +227,54 @@
   (org-log-done 'time)
   (org-log-into-drawer t)
   (org-agenda-todo-ignore-scheduled 'future)
+  (org-agenda-skip-scheduled-if-done t)
+  (org-agenda-skip-deadline-if-done t)
   (org-agenda-custom-commands
    '(("a" "Hoje + TODOs"
       ((agenda ""
                ((org-agenda-span 'day)
-                (org-agenda-overriding-header "Agenda")))
-       (todo "PROG"
-             ((org-agenda-overriding-header "Em progresso")))
-       (todo "TODO"
+                ;; deadlines + scheduled (sem timestamps soltos)
+                (org-agenda-show-all-dates nil)
+                (org-agenda-overriding-header "Tempo hoje")))
+       (todo "TODO|WAIT"
+             ((org-agenda-overriding-header "Planejados")
+              ;; só itens com data até hoje (atrasados e de hoje), os mais antigos primeiro
+              (org-agenda-skip-function '(org-agenda-skip-entry-if 'notscheduled))
+              (org-agenda-sorting-strategy '((todo scheduled-up priority-down category-keep)))
+              (org-agenda-todo-ignore-scheduled 'future)))
+       (todo "WAIT|TODO"
              ((org-agenda-overriding-header "Backlog")
+              ;; WAIT antes de TODO (todo-state-down segue a ordem inversa de org-todo-keywords)
+              (org-agenda-sorting-strategy '((todo todo-state-down priority-down category-keep)))
               ;; evita repetir o que já aparece na agenda de hoje
               (org-agenda-todo-ignore-scheduled 'all))))
-      ((org-agenda-clockreport-mode t)))
+      nil)
+     ("r" "Clock report"
+      ((agenda ""
+               ((org-agenda-span 'day)
+                (org-agenda-show-all-dates nil)
+                ;; esconde as entradas, deixando só a tabela do clock report
+                (org-agenda-skip-function '(org-end-of-subtree t))
+                (org-agenda-overriding-header "Clock report"))))
+      ((org-agenda-start-with-clockreport-mode t)
+       (org-agenda-clockreport-parameter-plist
+        '(:scope agenda-with-archives :maxlevel 4 :fileskip0 t :link t))))
      ("t" "Backlog"
       ((todo "TODO"))
       nil)))
   (org-agenda-span 'day)
-  (org-agenda-use-time-grid nil)
+  (org-agenda-use-time-grid t)
+  (org-agenda-time-grid
+   '((daily today require-timed remove-match)
+     (800 1000 1200 1400 1600 1800 2000)
+     " ┄┄┄┄┄ " "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"))
   (org-agenda-prefix-format
    '((agenda  . " %i %-12:c%?-12t % s %-6e")
-     (todo    . " %i %-12:c% s %-6e")
+     (todo    . " %i %-12:c%-6e")
      (tags    . " %i %-12:c")
      (search  . " %i %-12:c %-6e")))
   (org-todo-keywords
-   '((sequence "TODO(t)" "PROG(p)" "|" "DONE(d)")))
+   '((sequence "TODO(t)" "WAIT(w)" "|" "DONE(d)")))
   (org-enforce-todo-dependencies t)
   (org-enforce-todo-checkbox-dependencies t)
   (org-agenda-dim-blocked-tasks t)
@@ -269,9 +289,7 @@
      (0.0  . shadow)))                            ; mais de 2 semanas
   (org-hide-drawer-startup t)
   (org-agenda-clockreport-parameter-plist '(:scope agenda-with-archives :maxlevel 1 :fileskip0 t))
-  (org-clock-mode-line-total 'today)
-  ;; estimativas grosseiras: acima de 2d, quebrar a tarefa
-  (org-global-properties '(("Effort_ALL" . "1h 4h 1d 2d")))
+  (org-clock-mode-line-total 'all)
   (org-duration-units
    `(("min" . 1)
      ("h"   . 60)
@@ -300,7 +318,7 @@
     (push '("<=>" . ?⟺) prettify-symbols-alist)
     (prettify-symbols-mode 1))
   (set-face-attribute 'variable-pitch nil :family "Literata" :height 160)
-  (set-face-attribute 'fixed-pitch nil :family "JetBrains Mono")
+  (set-face-attribute 'fixed-pitch nil :family "JetBragns Mono")
   (set-face-attribute 'org-block nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-table nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-code nil :inherit 'fixed-pitch)
@@ -440,7 +458,7 @@
   (agent-shell-header-style 'text)
   (agent-shell-show-welcome-message nil)
   (agent-shell-preferred-agent-config 'claude-code)
-  (agent-shell-anthropic-default-model-id "opus")
+  (agent-shell-anthropic-default-model-id "sonnet")
   (agent-shell-anthropic-default-session-mode-id "default")
   (agent-shell-session-strategy 'prompt)
   (agent-shell-activity-group-expand-by-default 'latest)
@@ -489,6 +507,10 @@
 		'(:basedpyright (:analysis (:autoImportCompletions :json-false))))
   )
 
+(use-package breadcrumb
+  :ensure t
+  :hook (eglot-managed-mode . breadcrumb-local-mode))
+
 (use-package eldoc
   :custom
   (eldoc-echo-area-use-multiline-p nil))
@@ -503,7 +525,22 @@
 (use-package dockerfile-mode
   :ensure t)
 
-;;; LaTeX / PDF
+;; Writing
+
+(use-package dictionary
+  :custom 
+  (dictionary-server "dict.org")
+  :bind
+  ("C-c d" . dictionary-lookup-definition)
+  )
+
+(use-package ispell
+  :custom
+  (ispell-dictionary "pt_BR,en_US")
+  :config
+  (ispell-set-spellchecker-params)
+  (ispell-hunspell-add-multi-dic "pt_BR,en_US")
+ )
 
 (use-package auctex
   :ensure t

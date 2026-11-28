@@ -43,3 +43,4 @@ agent/
 
 # Configurações locais (IPs, dados de máquina)
 local.el
+/tree-sitter/
