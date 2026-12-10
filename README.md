@@ -1,6 +1,6 @@
 # Emacs Config
 
-Emacs 30.2. Configuração pessoal usando `use-package` com instalação automática via MELPA.
+Emacs 31.1. Configuração pessoal usando `use-package` com instalação automática via MELPA.
 
 ## Dependências externas
 

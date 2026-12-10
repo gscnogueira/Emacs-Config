@@ -326,6 +326,12 @@
   (add-hook 'org-mode-hook 'variable-pitch-mode)
   (add-hook 'org-mode-hook #'my/org-prettify-checkboxes)
 
+  ;; checkboxes concluídas ficam riscadas e cinza
+  (font-lock-add-keywords
+   'org-mode
+   '(("^\\s-*\\(?:[-+*]\\|\\s-*[0-9]+[.)]\\)\\s-+\\[X\\]\\s-+\\(.*\\)$"
+      1 '(:strike-through t :foreground "gray") append)))
+
   (defun my/org-narrow-next-subtree (arg)
     "Widen, vai para a próxima heading e estreita na subtree dela."
     (interactive "p")
@@ -568,17 +574,6 @@
 (use-package avy
   :ensure t
   :bind ("C-;" . avy-goto-char-timer))
-
-;; Customizações pessoais
-
-(defun my/org-checkbox-todo-strike-through ()
-  "Apply strike-through face to completed Org-mode checkboxes."
-  (font-lock-add-keywords
-   'org-mode
-   '(("^\\s-*\\(?:[-+*]\\|\\s-*[0-9]+[.)]\\)\\s-+\\[X\\]\\s-+\\(.*\\)$"
-      1 '(:strike-through t :foreground "gray") append))))
-
-(add-hook 'org-mode-hook #'my/org-checkbox-todo-strike-through)
 
 (use-package gnus
   :custom
