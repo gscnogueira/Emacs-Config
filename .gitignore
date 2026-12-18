@@ -41,6 +41,10 @@ recentf
 abbrev_defs
 agent/
 
+# Gerados pelo prepare-user-lisp (Emacs 31)
+user-lisp/*.elc
+user-lisp/.user-lisp-autoloads.el
+
 # Configurações locais (IPs, dados de máquina)
 local.el
 /tree-sitter/

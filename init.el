@@ -12,11 +12,13 @@
 (unless package-archive-contents
   (package-refresh-contents))
 
+(setq use-package-always-ensure t) ; pacotes builtin precisam de :ensure nil
 (setq use-package-enable-imenu-support t) ; expõe cada pacote no imenu (C-x j)
 
 (use-package emacs
+  :ensure nil
   :init
-  (add-to-list 'default-frame-alist '(font . "JetBrains Mono-15"))
+  (add-to-list 'default-frame-alist '(font . "JetBrains Mono-18"))
   (add-to-list 'default-frame-alist '(alpha-background . 100))
   (dolist (dir '("~/.npm-global/bin" "~/.opencode/bin/" "~/.local/bin/"))
     (add-to-list 'exec-path (expand-file-name dir)))
@@ -52,6 +54,7 @@
 )
 
 (use-package dired
+  :ensure nil
   :custom
   (dired-create-destination-dirs t)
   :hook
@@ -64,18 +67,15 @@
 
 
 (use-package ef-themes
-  :ensure t
   :config
   (load-theme 'ef-dark t)
   )
 
 (use-package doom-modeline
-  :ensure t
   :config
   (doom-modeline-mode t))
 
 (use-package ligature
-  :ensure t
   :config
   (ligature-set-ligatures 't '("www"))
   (ligature-set-ligatures 'eww-mode '("ff" "fi" "ffi"))
@@ -96,7 +96,6 @@
   (global-ligature-mode t))
 
 (use-package vertico
-  :ensure t
   :init
   (vertico-mode t)
   (vertico-multiform-mode t)
@@ -105,12 +104,10 @@
 	("C-<backspace>" . vertico-directory-delete-word)))
 
 (use-package orderless
-  :ensure t
   :custom
   (completion-styles '(orderless basic)))
 
 (use-package consult
-  :ensure t
   :bind
   (("C-c j"       . consult-outline)
    ("C-x j"       . consult-imenu)
@@ -118,36 +115,47 @@
    ("C-x b"       . consult-buffer)
    ))
 
+(use-package embark
+  :bind
+  (("C-."   . embark-act)
+   ("C-c ." . embark-act)
+   ("M-."   . embark-dwim))
+  :init
+  ;; O evil usa C-. e M-. (repeat-pop) no estado normal. Fica em :init
+  ;; para valer antes do embark ser carregado (autoload na 1ª tecla).
+  (with-eval-after-load 'evil
+    (evil-define-key 'normal 'global
+      (kbd "C-.") #'embark-act
+      (kbd "M-.") #'embark-dwim)))
+
+(use-package embark-consult
+  :after (embark consult)
+  :hook (embark-collect-mode . consult-preview-at-point-mode))
+
 
 (use-package corfu
-  :ensure t
   :custom
   (global-corfu-mode t))
 
 (use-package marginalia
-  :ensure t
   :bind (:map minibuffer-local-map
               ("M-A" . marginalia-cycle))
   :init
   (marginalia-mode 1))
 
-(use-package nerd-icons
-  :ensure t)
+(use-package nerd-icons)
 
 (use-package nerd-icons-completion
-  :ensure t
   :after marginalia
   :config
   (nerd-icons-completion-mode 1)
   (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
 
 (use-package which-key
-  :ensure t
   :config
   (which-key-mode t))
 
 (use-package evil
-  :ensure t
   :init
   (setq evil-want-keybinding nil)
   :config
@@ -161,7 +169,6 @@
   )
 
 (use-package evil-collection
-  :ensure t
   :after evil
   :config
   (setq evil-collection-mode-list
@@ -172,20 +179,13 @@
     (evil-set-initial-state 'ghostel-mode 'emacs)))
 
 (use-package rainbow-delimiters
-  :ensure t
   :hook
   (prog-mode . rainbow-delimiters-mode))
 
-(use-package minimap
-  :ensure t
-  :custom
-  (minimap-window-location 'right))
 
-(use-package ghostel
-  :ensure t)
+(use-package ghostel)
 
 (use-package consult-ghostel
-    :ensure t
     :demand t
     :config (consult-ghostel-mode)
     :bind (("C-x m" . consult-ghostel)
@@ -201,6 +201,7 @@
    ("C-c l" . remember-notes)))
 
 (use-package org
+  :ensure nil
   :hook ((org-mode          . org-indent-mode)
          (org-agenda-mode   . hl-line-mode)
          (org-babel-after-execute . org-redisplay-inline-images))
@@ -225,7 +226,7 @@
   (org-refile-use-outline-path 'file)
   (org-outline-path-complete-in-steps nil)
   (org-log-done 'time)
-  (org-log-into-drawer t)
+  (org-log-into-drawer nil)
   (org-agenda-todo-ignore-scheduled 'future)
   (org-agenda-skip-scheduled-if-done t)
   (org-agenda-skip-deadline-if-done t)
@@ -233,7 +234,8 @@
    '(("a" "Hoje + TODOs"
       ((agenda ""
                ((org-agenda-span 'day)
-                ;; deadlines + scheduled (sem timestamps soltos)
+                ;; deadlines + timestamps; scheduled aparece só em "Planejados"
+                (org-agenda-entry-types '(:deadline :timestamp :sexp))
                 (org-agenda-show-all-dates nil)
                 (org-agenda-overriding-header "Tempo hoje")))
        (todo "TODO|WAIT"
@@ -307,16 +309,6 @@
                           "Insere #+date: com a data atual"
                           'org-tempo-tags)
 
-  (defun my/org-prettify-checkboxes ()
-    (push '("[ ]" . "☐") prettify-symbols-alist)
-    (push '("[X]" . "☑") prettify-symbols-alist)
-    (push '("[-]" . "⊟") prettify-symbols-alist)
-    (push '("->" . ?⟶) prettify-symbols-alist)
-    (push '("<-" . ?←) prettify-symbols-alist)
-    (push '("<->" . ?↔) prettify-symbols-alist)
-    (push '("=>" . ?⇒) prettify-symbols-alist)
-    (push '("<=>" . ?⟺) prettify-symbols-alist)
-    (prettify-symbols-mode 1))
   (set-face-attribute 'variable-pitch nil :family "Literata" :height 160)
   (set-face-attribute 'fixed-pitch nil :family "JetBragns Mono")
   (set-face-attribute 'org-block nil :inherit 'fixed-pitch)
@@ -324,7 +316,7 @@
   (set-face-attribute 'org-code nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-date nil :inherit 'fixed-pitch)
   (add-hook 'org-mode-hook 'variable-pitch-mode)
-  (add-hook 'org-mode-hook #'my/org-prettify-checkboxes)
+  (add-hook 'org-mode-hook #'my/org-prettify-checkboxes) ; user-lisp/my-org.el
 
   ;; checkboxes concluídas ficam riscadas e cinza
   (font-lock-add-keywords
@@ -332,33 +324,16 @@
    '(("^\\s-*\\(?:[-+*]\\|\\s-*[0-9]+[.)]\\)\\s-+\\[X\\]\\s-+\\(.*\\)$"
       1 '(:strike-through t :foreground "gray") append)))
 
-  (defun my/org-narrow-next-subtree (arg)
-    "Widen, vai para a próxima heading e estreita na subtree dela."
-    (interactive "p")
-    (widen)
-    (org-next-visible-heading arg)
-    (org-narrow-to-subtree))
-
-  (defun my/org-narrow-previous-subtree (arg)
-    "Widen, vai para a heading anterior e estreita na subtree dela."
-    (interactive "p")
-    (my/org-narrow-next-subtree (- arg)))
-
   (evil-define-key 'normal org-mode-map
     "gj" #'evil-next-visual-line
-    "gk" #'evil-previous-visual-line
-    "gn" #'my/org-narrow-next-subtree
-    "gp" #'my/org-narrow-previous-subtree))
+    "gk" #'evil-previous-visual-line))
 
 (use-package org-superstar
-  :ensure t
   :hook (org-mode . org-superstar-mode))
 
-(use-package org-present
-  :ensure t)
+(use-package org-present)
 
 (use-package denote
-  :ensure t
   :hook (dired-mode . denote-dired-mode)
   :bind
   (("C-c n n" . denote-open-or-create)
@@ -371,7 +346,6 @@
   )
 
 (use-package org-roam
-  :ensure t
   :custom
   (org-roam-directory (expand-file-name "~/research"))
   (org-roam-node-display-template "${title:*} ${tags:20}")
@@ -391,7 +365,6 @@
      ("d" "Dailies date"     org-roam-dailies-goto-date)]))
 
 (use-package citar
-  :ensure t
   :custom
   (citar-bibliography '("~/zotero/library.bib"))
   (org-cite-global-bibliography '("~/zotero/library.bib"))
@@ -406,7 +379,6 @@
    ("C-c ]" . citar-open-notes)))
 
 (use-package citar-org-roam
-  :ensure t
   :after (citar org-roam)
   :custom
   (citar-org-roam-capture-template-key "r")
@@ -422,7 +394,6 @@
   (citar-org-roam-mode))
 
 (use-package copilot
-  :ensure t
   :hook (prog-mode . copilot-mode)
   :custom
   (copilot-server-executable (expand-file-name "~/.npm-global/bin/copilot-language-server"))
@@ -434,7 +405,6 @@
          ("C-<tab>"      . copilot-accept-completion-by-word)))
 
 (use-package gptel
-  :ensure t
   :config
   (gptel-make-gh-copilot "Copilot")
   (setq gptel-backend (gptel-get-backend "Copilot")
@@ -444,7 +414,6 @@
   ("C-c C-<return>" . gptel-menu))
 
 (use-package agent-shell
-  :ensure t
   :ensure-system-package
   ((claude-agent-acp . "npm install -g @agentclientprotocol/claude-agent-acp"))
   :bind
@@ -477,11 +446,9 @@
 
 ;;; Git
 
-(use-package magit
-  :ensure t)
+(use-package magit)
 
 (use-package diff-hl
-  :ensure t
   :config
   (evil-define-key 'normal 'global
     "]d" #'diff-hl-next-hunk
@@ -491,7 +458,6 @@
 
 
 (use-package reformatter
-  :ensure t
   :config
   (reformatter-define ruff-format
                       :program "ruff"
@@ -499,10 +465,10 @@
   (add-hook 'python-base-mode-hook #'ruff-format-on-save-mode))
 
 (use-package pyvenv
-  :defer t
-  :ensure t)
+  :defer t)
 
 (use-package eglot
+  :ensure nil
   :hook ((python-base-mode . eglot-ensure)
          (eglot-managed-mode . (lambda () (eglot-inlay-hints-mode -1))))
   :init (require 'markdown-ts-mode)
@@ -514,33 +480,36 @@
   )
 
 (use-package breadcrumb
-  :ensure t
   :hook (eglot-managed-mode . breadcrumb-local-mode))
 
 (use-package eldoc
+  :ensure nil
   :custom
   (eldoc-echo-area-use-multiline-p nil))
 
 (use-package haskell-mode
-  :ensure t
   :defer t)
 
-(use-package docker-compose-mode
-  :ensure t)
+(use-package docker-compose-mode)
 
-(use-package dockerfile-mode
-  :ensure t)
+(use-package dockerfile-mode)
 
 ;; Writing
 
+(use-package writegood-mode
+  :hook ((text-mode . writegood-mode)
+	 (markdown-mode . writegood-mode))
+  )
 (use-package dictionary
-  :custom 
+  :ensure nil
+  :custom
   (dictionary-server "dict.org")
   :bind
   ("C-c d" . dictionary-lookup-definition)
   )
 
 (use-package ispell
+  :ensure nil
   :custom
   (ispell-dictionary "pt_BR,en_US")
   :config
@@ -549,7 +518,6 @@
  )
 
 (use-package auctex
-  :ensure t
   :hook ((LaTeX-mode . display-line-numbers-mode)
          (LaTeX-mode . reftex-mode)
          (LaTeX-mode . TeX-source-correlate-mode)
@@ -559,7 +527,6 @@
   )
 
 (use-package pdf-tools
-  :ensure t
   :custom
   (pdf-view-continuous t)
   (pdf-view-midnight-colors '("#ffffff" . "#000000"))
@@ -568,18 +535,7 @@
   (pdf-tools-install))
 
 (use-package ledger-mode
-  :defer t
-  :ensure t)
+  :defer t)
 
 (use-package avy
-  :ensure t
-  :bind ("C-;" . avy-goto-char-timer))
-
-(use-package gnus
-  :custom
-  (gnus-select-method '(nnnil ""))
-  (gnus-secondary-select-methods '((nnrss "")))
-  (gnus-summary-line-format "%U%R%z%I%(%[%4L: %-23,23f%]%) %-10,10&user-date; %s\n")
-  (gnus-user-date-format-alist '((t . "%Y-%m-%d")))
-  (gnus-use-full-window nil)
-  )
+  :bind ("M-j" . avy-goto-char-timer))
