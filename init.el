@@ -399,25 +399,6 @@
                  :unnarrowed t))
   (citar-org-roam-mode))
 
-(use-package copilot
-  :hook (prog-mode . copilot-mode)
-  :custom
-  (copilot-server-executable "copilot-language-server")
-  (copilot-idle-delay nil)
-  (copilot-indent-offset-warning-disable t)
-  :bind (("C-c <tab>" . copilot-complete)
-         :map copilot-completion-map
-         ("C-c <return>" . copilot-accept-completion)
-         ("C-<tab>"      . copilot-accept-completion-by-word)))
-
-(use-package gptel
-  :config
-  (gptel-make-gh-copilot "Copilot")
-  (setq gptel-backend (gptel-get-backend "Copilot")
-	gptel-model 'gpt-4o)
-  :bind
-  ("C-c C-a" . gptel-add)
-  ("C-c C-<return>" . gptel-menu))
 
 (use-package agent-shell
   :ensure-system-package
@@ -543,3 +524,20 @@
 
 (use-package avy
   :bind ("M-j" . avy-goto-char-timer))
+
+(use-package minuet
+    :bind 
+    (
+     ("M-y" . #'minuet-complete-with-minibuffer) 
+     ("M-i" . #'minuet-show-suggestion) 
+     :map minuet-active-mode-map
+     ("M-p" . #'minuet-previous-suggestion)
+     ("M-n" . #'minuet-next-suggestion) ;
+     ("M-A" . #'minuet-accept-suggestion) 
+     ("M-a" . #'minuet-accept-suggestion-line)
+     ("M-w" . #'minuet-accept-suggestion-word)
+     ("M-e" . #'minuet-dismiss-suggestion))
+    :config
+    (setq minuet-context-window 16000)
+    (my/minuet-use-llama-cpp) ; user-lisp/my-minuet.el
+    ) 
