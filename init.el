@@ -1,4 +1,8 @@
-;; use-package setup  -*- lexical-binding: t; -*-
+
+;; Author: Gabriel Nogueira
+;; GitHub: https://github.com/gscnogueira
+;; Description: My own Emacs configuration
+
 
 (require 'package)
 
@@ -20,7 +24,7 @@
   :init
   (add-to-list 'default-frame-alist '(font . "JetBrains Mono-18"))
   (add-to-list 'default-frame-alist '(alpha-background . 100))
-  (dolist (dir '("~/.npm-global/bin" "~/.opencode/bin/" "~/.local/bin/"))
+  (dolist (dir '("~/.local/bin/"))
     (add-to-list 'exec-path (expand-file-name dir)))
   :hook
   (prog-mode . display-line-numbers-mode)
@@ -35,6 +39,7 @@
   (column-number-mode t)
   (apropos-sort-by-scores t)
   (scroll-conservatively 101)
+  (use-dialog-box nil)
   (treesit-enabled-modes '(python-ts-mode json-ts-mode))
 
   :config
@@ -57,6 +62,7 @@
   :ensure nil
   :custom
   (dired-create-destination-dirs t)
+  (dired-kill-when-opening-new-dired-buffer t) 
   :hook
   (dired-mode . dired-hide-details-mode)
   (dired-mode . dired-omit-mode)
@@ -340,7 +346,7 @@
    ("C-c n d" . denote-date)
    ("C-c n l" . denote-link-or-create))
   :config
-  (setq denote-directory (expand-file-name "~/notes"))
+  (setq denote-directory (expand-file-name "~/Notes/denote"))
   (setq denote-date-prompt-use-org-read-date t)
   (denote-rename-buffer-mode 1)
   )
@@ -396,7 +402,7 @@
 (use-package copilot
   :hook (prog-mode . copilot-mode)
   :custom
-  (copilot-server-executable (expand-file-name "~/.npm-global/bin/copilot-language-server"))
+  (copilot-server-executable "copilot-language-server")
   (copilot-idle-delay nil)
   (copilot-indent-offset-warning-disable t)
   :bind (("C-c <tab>" . copilot-complete)
@@ -489,8 +495,6 @@
 
 (use-package haskell-mode
   :defer t)
-
-(use-package docker-compose-mode)
 
 (use-package dockerfile-mode)
 
