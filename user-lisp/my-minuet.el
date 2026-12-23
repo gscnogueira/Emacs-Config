@@ -124,8 +124,8 @@ Deve ser chamada depois que o minuet carregar (no `:config')."
                                :template)
 
   ;; Limitar o tamanho das sugestões (padrão: sem limite no servidor):
-  ;; (minuet-set-optional-options minuet-openai-fim-compatible-options
-  ;;                              :max_tokens 56)
+  (minuet-set-optional-options minuet-openai-fim-compatible-options
+                               :max_tokens 56)
 
   ;; Sobe o llama-server sob demanda antes de pedir sugestões.
   (advice-add 'minuet-show-suggestion :before #'my/llama-server-ensure)

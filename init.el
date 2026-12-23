@@ -4,75 +4,83 @@
 ;; GitHub: https://github.com/gscnogueira
 ;; Description: My own Emacs configuration
 
+;;; use-package configuration
 (require 'package)
-
 (add-to-list 'package-archives
-	     '("melpa" . "https://melpa.org/packages/") t)
-
-(setq custom-file (expand-file-name "custom.el" user-emacs-directory))
-
+	     '("melpa" . "https://melpa.org/packages/")
+	     t)
 (package-initialize)
-
 (unless package-archive-contents
   (package-refresh-contents))
 
-(setq use-package-always-ensure t) ; pacotes builtin precisam de :ensure nil
-(setq use-package-enable-imenu-support t) ; expõe cada pacote no imenu (C-x j)
-
+;;; Built-in packages
 (use-package emacs
-  :ensure nil
   :init
+  ;; Fonts
   (add-to-list 'default-frame-alist '(font . "JetBrains Mono-18"))
-  (add-to-list 'default-frame-alist '(alpha-background . 100))
-  (dolist (dir '("~/.local/bin/"))
-    (add-to-list 'exec-path (expand-file-name dir)))
+  ;; Setup custom file loading
+  (setq custom-file (expand-file-name "custom.el" user-emacs-directory))
+  (when (file-exists-p custom-file) (load custom-file nil 'nomessage))
   :hook
+  ;; prog-mode
   (prog-mode . display-line-numbers-mode)
-  (prog-mode . hl-line-mode)
   :custom
+  ;; Emacs UI:
   (inhibit-splash-screen t)
   (tool-bar-mode nil)
   (menu-bar-mode nil)
   (scroll-bar-mode nil)
-  (recentf-mode nil)
-  (global-visual-line-mode t)
-  (column-number-mode t)
-  (apropos-sort-by-scores t)
-  (scroll-conservatively 101)
-  (use-dialog-box nil)
-  (treesit-enabled-modes '(python-ts-mode json-ts-mode))
-
+  (use-dialog-box nil)	  ; Disable dialog boxes (like yes/no windows)
+  (global-visual-line-mode t)	   
+  (global-hl-line-mode t)	   
+  ;; Emacs behaviour
+  (bookmark-save-flag 1)		; always save bookmark files
+  (make-backup-files nil) ; disable create backup files (files named with ~)
+  (window-resize-pixelwise t) ; window resize is note done based on character size
+  (frame-resize-pixelwise t) ; frame resize is note done based on character size
+  (initial-major-mode 'org-mode) ; makes scratch buffer defaults to org-mode
+  (major-mode 'org-mode)    ; org-mode as default mode for all buffers
+  ;; Enable some nice built-in packages:
+  (winner-mode t)
+  (which-key-mode t)
+  ;; Miscellaneous
+  (column-number-mode t)	   ; Shows column number in the modeline
+  (apropos-sort-by-scores t)		; Sort emacs apropos by score
+  (scroll-conservatively 101) ; Avoids recentering when scrolling (>100)
+  (use-package-always-ensure t) ; pacotes builtin precisam de :ensure nil
+  (use-package-enable-imenu-support t) ; expõe cada pacote no imenu (C-x j)
   :config
+  ;; Margin width behavior for all buffers:
   (setq-default left-margin-width 1)
-  ;; Set left-margin-width to 0 on prog-mode
+  ;; No margins in prog-mode (line numbers occupy too much space)
   (add-hook 'prog-mode-hook
-	    (function(lambda () (setq left-margin-width 0)))
-	    )
-  (when (file-exists-p custom-file) (load custom-file nil 'nomessage))
-  (setq make-backup-files nil)
-  (setq frame-resize-pixelwise t)
-  (setq window-resize-pixelwise t)
-  (setq initial-major-mode 'org-mode) ;; org mode for initial buffer
-  (setq-default major-mode 'org-mode) ;; org mode for new buffers without extension
-  (setq native-comp-async-report-warnings-errors 'silent)
-  (winner-mode 1)
-)
+	    (function(lambda () (setq left-margin-width 0))))
+  )
 
 (use-package dired
   :ensure nil
-  :custom
-  (dired-create-destination-dirs t)
-  (dired-kill-when-opening-new-dired-buffer t) 
-  :hook
-  (dired-mode . dired-hide-details-mode)
-  (dired-mode . dired-omit-mode)
-  :config
+  :init
   (require 'dired-x)
-  (setq dired-omit-files (concat dired-omit-files "\\|^\\..+$"))
+  :hook
+  (dired-mode . dired-hide-details-mode) ; Do not display details (like ls -al).
+  (dired-mode . dired-omit-mode)	 ; Omit files from directory listing.
+  :custom
+  (dired-omit-files "^[.#]")   ; Pattern for files to hide (dotfiles).
+  (dired-create-destination-dirs 'ask) 
+  (dired-kill-when-opening-new-dired-buffer t) ; Only one instance of dired.
+  )
+
+(use-package remember
+  :bind
+  ("C-c k" . remember)
+  ("C-c l" . remember-notes)
   )
 
 
+;;; Appearance
 (use-package ef-themes
+  :custom
+  (ef-themes-italic-constructs t)
   :config
   (load-theme 'ef-dark t)
   )
@@ -85,6 +93,16 @@
   :config
   (my/setup-ligatures)
   (global-ligature-mode t))
+
+(use-package nerd-icons)
+
+(use-package nerd-icons-completion
+  :after marginalia
+  :config
+  (nerd-icons-completion-mode 1)
+  (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
+
+;;; Completion
 
 (use-package vertico
   :init
@@ -106,6 +124,21 @@
    ("C-x b"       . consult-buffer)
    ))
 
+(use-package corfu
+  :custom
+  (global-corfu-mode t))
+
+(use-package marginalia
+  :bind (:map minibuffer-local-map
+              ("M-A" . marginalia-cycle))
+  :init
+  (marginalia-mode 1))
+
+;;; Navigation
+
+(use-package avy
+  :bind ("M-j" . avy-goto-char-timer))
+
 (use-package embark
   :bind
   (("C-."   . embark-act)
@@ -122,29 +155,6 @@
 (use-package embark-consult
   :after (embark consult)
   :hook (embark-collect-mode . consult-preview-at-point-mode))
-
-
-(use-package corfu
-  :custom
-  (global-corfu-mode t))
-
-(use-package marginalia
-  :bind (:map minibuffer-local-map
-              ("M-A" . marginalia-cycle))
-  :init
-  (marginalia-mode 1))
-
-(use-package nerd-icons)
-
-(use-package nerd-icons-completion
-  :after marginalia
-  :config
-  (nerd-icons-completion-mode 1)
-  (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
-
-(use-package which-key
-  :config
-  (which-key-mode t))
 
 (use-package evil
   :init
@@ -169,10 +179,8 @@
   (with-eval-after-load 'ghostel
     (evil-set-initial-state 'ghostel-mode 'emacs)))
 
-(use-package rainbow-delimiters
-  :hook
-  (prog-mode . rainbow-delimiters-mode))
 
+;;; Terminal Emulation
 
 (use-package ghostel)
 
@@ -185,135 +193,44 @@
            :map ghostel-semi-char-mode-map
            ("C-c h" . consult-ghostel-history)))
 
-(use-package remember
-  :ensure nil
-  :bind
-  (("C-c k" . remember)
-   ("C-c l" . remember-notes)))
+;;; Org mode
 
 (use-package org
-  :ensure nil
-  :hook ((org-mode          . org-indent-mode)
-         (org-agenda-mode   . hl-line-mode)
-         (org-babel-after-execute . org-redisplay-inline-images))
-  :bind
-  (("C-c a" . org-agenda)
-   ("C-c c" . org-capture)
-   )
+  :init 
+  (require 'org-tempo)
+  :hook
+  (org-mode . org-indent-mode) ; Indent buffer according to the outline structure.
   :custom
-  (org-hide-emphasis-markers t)
+  (org-hide-emphasis-markers t)		; Hide formatting characters.
   (org-startup-with-inline-images t)
+  ;; Org babel
   (org-confirm-babel-evaluate nil)
-  (org-babel-load-languages '((emacs-lisp . t)
-                              (shell . t)))
-  (org-directory "~/org")
-  (org-agenda-files '("~/org/todo.org" "~/org/agenda.org"))
-  (org-capture-templates
-   '(("k" "Tarefa" entry (file+olp "~/org/todo.org" "Inbox")
-      "* TODO %?"
-      :empty-lines 1)
-     ))
-  (org-refile-targets '((("~/org/todo.org") :maxlevel . 1)))
-  (org-refile-use-outline-path 'file)
-  (org-outline-path-complete-in-steps nil)
-  (org-log-done 'time)
+  (org-babel-load-languages
+   '((emacs-lisp . t)
+     (shell . t)))
+  ;; Files:
   (org-log-into-drawer nil)
   (org-agenda-todo-ignore-scheduled 'future)
   (org-agenda-skip-scheduled-if-done t)
   (org-agenda-skip-deadline-if-done t)
-  (org-agenda-custom-commands
-   '(("a" "Hoje + TODOs"
-      ((agenda ""
-               ((org-agenda-span 'day)
-                ;; deadlines + timestamps; scheduled aparece só em "Planejados"
-                (org-agenda-entry-types '(:deadline :timestamp :sexp))
-                (org-agenda-show-all-dates nil)
-                (org-agenda-overriding-header "Tempo hoje")))
-       (todo "TODO|WAIT"
-             ((org-agenda-overriding-header "Planejados")
-              ;; só itens com data até hoje (atrasados e de hoje), os mais antigos primeiro
-              (org-agenda-skip-function '(org-agenda-skip-entry-if 'notscheduled))
-              (org-agenda-sorting-strategy '((todo scheduled-up priority-down category-keep)))
-              (org-agenda-todo-ignore-scheduled 'future)))
-       (todo "WAIT|TODO"
-             ((org-agenda-overriding-header "Backlog")
-              ;; WAIT antes de TODO (todo-state-down segue a ordem inversa de org-todo-keywords)
-              (org-agenda-sorting-strategy '((todo todo-state-down priority-down category-keep)))
-              ;; evita repetir o que já aparece na agenda de hoje
-              (org-agenda-todo-ignore-scheduled 'all))))
-      nil)
-     ("r" "Clock report"
-      ((agenda ""
-               ((org-agenda-span 'day)
-                (org-agenda-show-all-dates nil)
-                ;; esconde as entradas, deixando só a tabela do clock report
-                (org-agenda-skip-function '(org-end-of-subtree t))
-                (org-agenda-overriding-header "Clock report"))))
-      ((org-agenda-start-with-clockreport-mode t)
-       (org-agenda-clockreport-parameter-plist
-        '(:scope agenda-with-archives :maxlevel 4 :fileskip0 t :link t))))
-     ("t" "Backlog"
-      ((todo "TODO"))
-      nil)))
   (org-agenda-span 'day)
-  (org-agenda-use-time-grid t)
-  (org-agenda-time-grid
-   '((daily today require-timed remove-match)
-     (800 1000 1200 1400 1600 1800 2000)
-     " ┄┄┄┄┄ " "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"))
-  (org-agenda-prefix-format
-   '((agenda  . " %i %-12:c%?-12t % s %-6e")
-     (todo    . " %i %-12:c%-6e")
-     (tags    . " %i %-12:c")
-     (search  . " %i %-12:c %-6e")))
-  (org-todo-keywords
-   '((sequence "TODO(t)" "WAIT(w)" "|" "DONE(d)")))
   (org-enforce-todo-dependencies t)
   (org-enforce-todo-checkbox-dependencies t)
   (org-agenda-dim-blocked-tasks t)
   (org-agenda-follow-indirect t)
-  ;; limiares calibrados para org-deadline-warning-days = 40 (custom.el)
-  (org-agenda-deadline-faces
-   '((1.01 . (:inherit error :underline t))       ; vencido
-     (1.0  . org-imminent-deadline)               ; hoje
-     (0.97 . org-upcoming-deadline)               ; amanhã
-     (0.82 . (:foreground "#d1843f"))             ; esta semana (laranja)
-     (0.64 . (:inherit warning :weight normal))   ; semana que vem (amarelo)
-     (0.0  . shadow)))                            ; mais de 2 semanas
   (org-hide-drawer-startup t)
   (org-agenda-clockreport-parameter-plist '(:scope agenda-with-archives :maxlevel 1 :fileskip0 t))
   (org-clock-mode-line-total 'all)
-  (org-duration-units
-   `(("min" . 1)
-     ("h"   . 60)
-     ("d"   . ,(* 60 8))        ; dia de trabalho = 8h
-     ("w"   . ,(* 60 8 5))      ; semana = 5 dias
-     ("m"   . ,(* 60 8 5 4))
-     ("y"   . ,(* 60 8 5 4 10))))
-  (org-duration-format 'h:mm)   ; clock continua em horas, não em dias de 8h
   :config
-  (require 'org-tempo)
   (add-to-list 'org-tempo-keywords-alist '("t" . "title"))
-  (tempo-define-template "org-date"
-                          '("#+date: " (format-time-string "[%Y-%m-%d %a]") p '>)
-                          "<d"
-                          "Insere #+date: com a data atual"
-                          'org-tempo-tags)
-
   (set-face-attribute 'variable-pitch nil :family "Literata" :height 160)
-  (set-face-attribute 'fixed-pitch nil :family "JetBragns Mono")
+  (set-face-attribute 'fixed-pitch nil :family "JetBrains Mono")
   (set-face-attribute 'org-block nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-table nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-code nil :inherit 'fixed-pitch)
   (set-face-attribute 'org-date nil :inherit 'fixed-pitch)
   (add-hook 'org-mode-hook 'variable-pitch-mode)
   (add-hook 'org-mode-hook #'my/org-prettify-checkboxes) ; user-lisp/my-org.el
-
-  ;; checkboxes concluídas ficam riscadas e cinza
-  (font-lock-add-keywords
-   'org-mode
-   '(("^\\s-*\\(?:[-+*]\\|\\s-*[0-9]+[.)]\\)\\s-+\\[X\\]\\s-+\\(.*\\)$"
-      1 '(:strike-through t :foreground "gray") append)))
 
   (evil-define-key 'normal org-mode-map
     "gj" #'evil-next-visual-line
@@ -323,6 +240,8 @@
   :hook (org-mode . org-superstar-mode))
 
 (use-package org-present)
+
+;;; Note taking
 
 (use-package denote
   :hook (dired-mode . denote-dired-mode)
@@ -336,31 +255,13 @@
   (denote-rename-buffer-mode 1)
   )
 
-(use-package org-roam
-  :custom
-  (org-roam-directory (expand-file-name "~/research"))
-  (org-roam-node-display-template "${title:*} ${tags:20}")
-  :bind (
-	 ("C-c f" . org-roam-node-find)
-	 ("C-c i" . org-roam-node-insert)
-	 ("C-c r" . my/org-roam-menu)
-	 )
-  :config
-  (org-roam-db-autosync-mode)
-  (define-key org-mode-map (kbd "M-p") #'org-roam-dailies-goto-previous-note)
-  (define-key org-mode-map (kbd "M-n") #'org-roam-dailies-goto-next-note)
-  (transient-define-prefix my/org-roam-menu ()
-    "Org Roam"
-    [("b" "Buffer"           org-roam-buffer-toggle)
-     ("t" "Dailies today"    org-roam-dailies-goto-today)
-     ("d" "Dailies date"     org-roam-dailies-goto-date)]))
 
 (use-package citar
   :custom
-  (citar-bibliography '("~/zotero/library.bib"))
-  (org-cite-global-bibliography '("~/zotero/library.bib"))
+  (citar-bibliography '("~/Notes/zotero/zotero.bib"))
+  (org-cite-global-bibliography '("~/Notes/zotero/zotero.bib"))
   (citar-library-paths '("~/zotero/storage"))
-  (citar-notes-paths '("~/research"))
+  (citar-notes-paths '("~/Notes/zotero"))
   (org-cite-insert-processor 'citar)
   (org-cite-follow-processor 'citar)
   (org-cite-activate-processor 'citar)
@@ -369,21 +270,112 @@
    ("C-c [" . citar-insert-citation)
    ("C-c ]" . citar-open-notes)))
 
-(use-package citar-org-roam
-  :after (citar org-roam)
-  :custom
-  (citar-org-roam-capture-template-key "r")
-  (citar-org-roam-note-title-template "${title}")
-  :config
-  (add-to-list 'org-roam-capture-templates
-               '("r" "referência" plain "%?"
-                 :target (file+head
-                          "%(concat (when citar-org-roam-subdir (concat citar-org-roam-subdir \"/\")) \"${citar-citekey}.org\")"
-                          "#+title: ${note-title}\n#+author: ${citar-author}\n#+filetags: :artigo:\n")
-                 :immediate-finish t
-                 :unnarrowed t))
-  (citar-org-roam-mode))
+;;; Git
 
+(use-package magit)
+
+(use-package diff-hl
+  :config
+  (evil-define-key 'normal 'global
+    "]d" #'diff-hl-next-hunk
+    "[d" #'diff-hl-previous-hunk)
+  (global-diff-hl-mode t)
+  )
+
+;;; Programming
+
+(use-package eglot
+  :hook
+  (python-base-mode . eglot-ensure)
+  (eglot-managed-mode .
+		      (lambda ()
+			(eglot-inlay-hints-mode -1)) ; Avoids type hints
+		      )
+  :init
+  (require 'markdown-ts-mode)		; Pretty documentation
+  :custom
+  (eglot-documentation-renderer 'markdown-ts-view-mode)
+  (treesit-enabled-modes t)	       ; Use tree-siter when available
+  :config
+  (setq-default eglot-workspace-configuration
+		'(
+		  ;; Basedpyright settings:
+		  :basedpyright
+		  (:analysis
+		   ;; Disable auto-imports
+		   (:autoImportCompletions :json-false)
+		   ))
+		)
+  )
+
+(use-package rainbow-delimiters
+  :hook
+  (prog-mode . rainbow-delimiters-mode)
+  )
+
+(use-package reformatter
+  :config
+  (reformatter-define ruff-format
+    :program "ruff"
+    :args '("format" "--line-length" "88" "-"))
+  (add-hook 'python-base-mode-hook #'ruff-format-on-save-mode)
+  )
+
+(use-package breadcrumb
+  :hook (eglot-managed-mode . breadcrumb-local-mode))
+
+(use-package eldoc
+  :custom
+  (eldoc-echo-area-use-multiline-p nil))
+
+(use-package dockerfile-mode)
+
+;;; Writing
+
+(use-package writegood-mode
+  :hook ((text-mode . writegood-mode)
+	 (markdown-mode . writegood-mode))
+  )
+
+(use-package dictionary
+  :custom
+  (dictionary-server "dict.org")
+  :bind
+  ("C-c d" . dictionary-lookup-definition)
+  )
+
+;; ispell (correct spelling iteratively)
+(use-package ispell
+  :custom
+  (ispell-dictionary "pt_BR,en_US")
+  :config
+  (ispell-set-spellchecker-params)
+  (ispell-hunspell-add-multi-dic "pt_BR,en_US")
+ )
+
+;; flyspell (correct spelling on the fly)
+(use-package flyspell
+  :hook
+  ((LaTeX-mode org-mode) . flyspell-mode)
+  (prog-mode . flyspell-prog-mode)
+  )
+
+(use-package auctex
+  :hook 
+  (LaTeX-mode . display-line-numbers-mode)
+  (LaTeX-mode . reftex-mode)
+  (LaTeX-mode . TeX-source-correlate-mode)
+  :custom
+  (TeX-command-default "LaTeXMk")
+  )
+
+(use-package pdf-tools
+  :custom
+  (pdf-view-continuous t)
+  :config
+  (pdf-tools-install))
+
+;;; AI Tools
 
 (use-package agent-shell
   :ensure-system-package
@@ -392,13 +384,10 @@
   (
    ("C-c  m" . agent-shell-switch-buffer)
    ("C-c SPC" . agent-shell)
-   ("C-c s o" . agent-shell-opencode-start-agent)
-   ("C-c s c" . agent-shell-anthropic-start-claude-code)
    :map agent-shell-mode-map
    ("C-c n" . agent-shell-new-shell)
    ("C-c g" . agent-shell-prompt-compose)
    ("C-c SPC" . agent-shell-toggle)
-   ("C-<tab>" . nil)
    :map agent-shell-diff-mode-map
    ("a" . agent-shell-diff-accept-all))
   :custom
@@ -415,101 +404,6 @@
   (setopt agent-shell-show-cost-indicator t)
   )
 
-
-;;; Git
-
-(use-package magit)
-
-(use-package diff-hl
-  :config
-  (evil-define-key 'normal 'global
-    "]d" #'diff-hl-next-hunk
-    "[d" #'diff-hl-previous-hunk)
-  (global-diff-hl-mode t)
-  )
-
-
-(use-package reformatter
-  :config
-  (reformatter-define ruff-format
-                      :program "ruff"
-                      :args '("format" "--line-length" "88" "-"))
-  (add-hook 'python-base-mode-hook #'ruff-format-on-save-mode))
-
-(use-package pyvenv
-  :defer t)
-
-(use-package eglot
-  :ensure nil
-  :hook ((python-base-mode . eglot-ensure)
-         (eglot-managed-mode . (lambda () (eglot-inlay-hints-mode -1))))
-  :init (require 'markdown-ts-mode)
-  :custom
-  (eglot-documentation-renderer 'markdown-ts-view-mode)
-  :config
-  (setq-default eglot-workspace-configuration
-		'(:basedpyright (:analysis (:autoImportCompletions :json-false))))
-  )
-
-(use-package breadcrumb
-  :hook (eglot-managed-mode . breadcrumb-local-mode))
-
-(use-package eldoc
-  :ensure nil
-  :custom
-  (eldoc-echo-area-use-multiline-p nil))
-
-(use-package haskell-mode
-  :defer t)
-
-(use-package dockerfile-mode)
-
-;; Writing
-
-(use-package writegood-mode
-  :hook ((text-mode . writegood-mode)
-	 (markdown-mode . writegood-mode))
-  )
-(use-package dictionary
-  :ensure nil
-  :custom
-  (dictionary-server "dict.org")
-  :bind
-  ("C-c d" . dictionary-lookup-definition)
-  )
-
-(use-package ispell
-  :ensure nil
-  :custom
-  (ispell-dictionary "pt_BR,en_US")
-  :config
-  (ispell-set-spellchecker-params)
-  (ispell-hunspell-add-multi-dic "pt_BR,en_US")
- )
-
-(use-package auctex
-  :hook ((LaTeX-mode . display-line-numbers-mode)
-         (LaTeX-mode . reftex-mode)
-         (LaTeX-mode . TeX-source-correlate-mode)
-         (LaTeX-mode . flyspell-mode))
-  :custom
-  (TeX-command-default "LaTeXMk")
-  )
-
-(use-package pdf-tools
-  :custom
-  (pdf-view-continuous t)
-  (pdf-view-midnight-colors '("#ffffff" . "#000000"))
-
-  :config
-  (pdf-tools-install))
-
-(use-package ledger-mode
-  :defer t)
-
-(use-package avy
-  :bind ("M-j" . avy-goto-char-timer))
-
 (use-package minuet
     :bind 
     (
@@ -518,11 +412,13 @@
      :map minuet-active-mode-map
      ("M-p" . #'minuet-previous-suggestion)
      ("M-n" . #'minuet-next-suggestion) ;
-     ("M-A" . #'minuet-accept-suggestion) 
+     ("C-c TAB" . #'minuet-accept-suggestion) 
      ("M-a" . #'minuet-accept-suggestion-line)
      ("M-w" . #'minuet-accept-suggestion-word)
      ("M-e" . #'minuet-dismiss-suggestion))
+    :custom
+    (minuet-context-window 1000)
+    (minuet-n-completions 1)
     :config
-    (setq minuet-context-window 16000)
     (my/minuet-use-llama-cpp) ; user-lisp/my-minuet.el
     ) 
